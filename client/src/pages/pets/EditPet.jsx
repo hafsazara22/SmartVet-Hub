@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import axios from "axios";
 import { useNavigate, useParams } from "react-router-dom";
 
 function EditPet() {
@@ -9,24 +10,65 @@ function EditPet() {
     name: "",
     species: "",
     breed: "",
-    age: "",
     gender: "",
-    color: "",
+    dateOfBirth: "",
+    weight: "",
+    notes: "",
   });
 
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+
+  // Get pet details
   useEffect(() => {
-    const pets = JSON.parse(localStorage.getItem("pets") || "[]");
+    const fetchPet = async () => {
+      try {
+        const token = localStorage.getItem("token");
 
-    const selectedPet = pets.find(
-      (item) => String(item.id) === String(id)
-    );
+        const response = await axios.get(
+          "http://localhost:5000/api/pets",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
 
-    if (selectedPet) {
-      setPet(selectedPet);
-    } else {
-      navigate("/pets");
-    }
-  }, [id, navigate]);
+        const foundPet = response.data.pets.find(
+          (item) => item._id === id
+        );
+
+        if (!foundPet) {
+          setMessage("Pet not found.");
+          setLoading(false);
+          return;
+        }
+
+        setPet({
+          name: foundPet.name || "",
+          species: foundPet.species || "",
+          breed: foundPet.breed || "",
+          gender: foundPet.gender || "",
+          dateOfBirth: foundPet.dateOfBirth
+            ? foundPet.dateOfBirth.substring(0, 10)
+            : "",
+          weight: foundPet.weight || "",
+          notes: foundPet.notes || "",
+        });
+
+        setLoading(false);
+      } catch (error) {
+        setMessage(
+          error.response?.data?.message ||
+            "Failed to load pet."
+        );
+        setLoading(false);
+      }
+    };
+
+    fetchPet();
+  }, [id]);
 
   const handleChange = (e) => {
     setPet({
@@ -35,21 +77,49 @@ function EditPet() {
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const pets = JSON.parse(localStorage.getItem("pets") || "[]");
+    setSaving(true);
+    setMessage("");
 
-    const updatedPets = pets.map((item) =>
-      String(item.id) === String(id)
-        ? pet
-        : item
-    );
+    try {
+      const token = localStorage.getItem("token");
 
-    localStorage.setItem("pets", JSON.stringify(updatedPets));
+      await axios.put(
+        `http://localhost:5000/api/pets/${id}`,
+        pet,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
 
-    navigate("/pets");
+      setMessage("Pet updated successfully 🐾");
+
+      setTimeout(() => {
+        navigate("/pets");
+      }, 1000);
+    } catch (error) {
+      setMessage(
+        error.response?.data?.message ||
+          "Failed to update pet."
+      );
+    } finally {
+      setSaving(false);
+    }
   };
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+        <p className="text-lg font-semibold text-slate-600">
+          Loading pet details...
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 px-6 py-10">
@@ -86,6 +156,7 @@ function EditPet() {
                 value={pet.name}
                 onChange={handleChange}
                 required
+                disabled={saving}
                 className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
               />
             </div>
@@ -100,6 +171,7 @@ function EditPet() {
                 value={pet.species}
                 onChange={handleChange}
                 required
+                disabled={saving}
                 className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
               >
                 <option value="">Select species</option>
@@ -121,22 +193,7 @@ function EditPet() {
                 name="breed"
                 value={pet.breed}
                 onChange={handleChange}
-                placeholder="Enter breed"
-                className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-              />
-            </div>
-
-            <div>
-              <label className="mb-2 block font-semibold text-slate-700">
-                Age
-              </label>
-
-              <input
-                type="number"
-                name="age"
-                value={pet.age}
-                onChange={handleChange}
-                min="0"
+                disabled={saving}
                 className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
               />
             </div>
@@ -150,51 +207,91 @@ function EditPet() {
                 name="gender"
                 value={pet.gender}
                 onChange={handleChange}
+                required
+                disabled={saving}
                 className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
               >
                 <option value="">Select gender</option>
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
+                <option value="Other">Other</option>
               </select>
             </div>
 
             <div>
               <label className="mb-2 block font-semibold text-slate-700">
-                Color
+                Date of Birth
               </label>
 
               <input
-                type="text"
-                name="color"
-                value={pet.color}
+                type="date"
+                name="dateOfBirth"
+                value={pet.dateOfBirth}
                 onChange={handleChange}
-                placeholder="Enter color"
+                required
+                disabled={saving}
                 className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
               />
             </div>
 
+            <div>
+              <label className="mb-2 block font-semibold text-slate-700">
+                Weight (kg)
+              </label>
+
+              <input
+                type="number"
+                name="weight"
+                value={pet.weight}
+                onChange={handleChange}
+                min="0"
+                step="0.1"
+                disabled={saving}
+                className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="mb-2 block font-semibold text-slate-700">
+                Notes
+              </label>
+
+              <textarea
+                name="notes"
+                value={pet.notes}
+                onChange={handleChange}
+                rows="4"
+                disabled={saving}
+                className="w-full resize-none rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              />
+            </div>
           </div>
 
-          <div className="mt-8 flex gap-4">
+          {message && (
+            <div className="mt-6 rounded-xl bg-emerald-50 px-4 py-3 text-center font-semibold text-emerald-700">
+              {message}
+            </div>
+          )}
 
+          <div className="mt-8 flex gap-4">
             <button
               type="submit"
-              className="rounded-xl bg-emerald-700 px-6 py-3 font-bold text-white hover:bg-emerald-800"
+              disabled={saving}
+              className="rounded-xl bg-emerald-700 px-6 py-3 font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
             >
-              Update Profile
+              {saving ? "Updating..." : "Update Pet 🐾"}
             </button>
 
             <button
               type="button"
               onClick={() => navigate("/pets")}
+              disabled={saving}
               className="rounded-xl border border-slate-300 px-6 py-3 font-semibold text-slate-700 hover:bg-slate-50"
             >
               Cancel
             </button>
-
           </div>
         </form>
-
       </div>
     </div>
   );
